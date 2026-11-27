@@ -78,6 +78,16 @@ public static class AuthenticationServiceCollectionExtensions
 public sealed class KitchenOsSecurityOptions
 {
     public string FrontendOrigin { get; set; } = "http://localhost:3020";
+    public bool AllowAnyDevelopmentFrontendOrigin { get; set; }
+
+    public bool AllowsFrontendOrigin(string? origin, bool isDevelopment)
+    {
+        return string.Equals(origin, FrontendOrigin, StringComparison.OrdinalIgnoreCase)
+            || (isDevelopment && AllowAnyDevelopmentFrontendOrigin
+                && Uri.TryCreate(origin, UriKind.Absolute, out Uri? uri)
+                && uri.Scheme is "http" or "https"
+                && string.Equals(origin, uri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase));
+    }
 }
 
 public sealed class BootstrapAdministratorOptions

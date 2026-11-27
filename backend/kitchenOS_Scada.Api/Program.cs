@@ -25,13 +25,15 @@ builder.Services.AddKitchenOsPersistence(builder.Configuration);
 // Queue commands for the separately hosted simulator through the message bus.
 builder.Services.AddScoped<IDeviceCommandService, DeviceCommandService>();
 
-// Allow the local frontend to call the API while keeping the policy scoped to
-// the known development origin.
+// Use the same browser-origin policy for API requests and live telemetry.
+KitchenOsSecurityOptions securityOptions =
+    builder.Configuration.GetSection("Security").Get<KitchenOsSecurityOptions>() ?? new();
+bool isDevelopment = builder.Environment.IsDevelopment();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
-        policy.WithOrigins(builder.Configuration["Security:FrontendOrigin"] ?? "http://localhost:3020")
+        policy.SetIsOriginAllowed(origin => securityOptions.AllowsFrontendOrigin(origin, isDevelopment))
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
