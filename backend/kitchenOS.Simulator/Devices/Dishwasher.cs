@@ -14,6 +14,8 @@ public class Dishwasher : SimulatedDevice
     public double Detergent { get; set; }
     public double Power { get; set; }
     public override int RefreshRate { get; } = 55000;
+    public override int AlarmRefreshRate {get; } = 250000;
+
 
     public double Energy { get; set; }
 

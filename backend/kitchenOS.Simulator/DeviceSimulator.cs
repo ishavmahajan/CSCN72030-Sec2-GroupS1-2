@@ -365,10 +365,12 @@ public class DeviceSimulator : IDeviceSimulator
                         selectedAlarm = configuredAlarms[_random.Next(configuredAlarms.Length)];
                     }
 
+                   
+
                     await PublishAlarm(device, selectedAlarm, cancellationToken);
                 }
 
-                await Task.Delay(AlarmInterval, cancellationToken);
+                await Task.Delay(device.AlarmRefreshRate, cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

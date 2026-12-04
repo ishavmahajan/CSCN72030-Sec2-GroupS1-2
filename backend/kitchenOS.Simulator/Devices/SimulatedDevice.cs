@@ -12,6 +12,7 @@ public abstract class SimulatedDevice : ISimulatedDevice
     public string DeviceName { get; set; }
     public string Description { get; private set; }
     public virtual int RefreshRate { get; } = 50000;
+    public virtual int AlarmRefreshRate {get; } = 50000;
 
 
     public SimulatedDevice(DeviceTypes deviceType)

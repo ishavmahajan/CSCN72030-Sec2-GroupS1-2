@@ -17,6 +17,7 @@ public class Sink : SimulatedDevice
     private bool valveSetByCommand;
 
     public override int RefreshRate { get; } = 91000;
+    public override int AlarmRefreshRate { get; } = 30000;
 
 
     public Sink() : base( DeviceTypes.Sink)

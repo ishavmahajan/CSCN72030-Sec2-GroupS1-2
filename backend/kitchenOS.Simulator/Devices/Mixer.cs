@@ -13,6 +13,8 @@ public class Mixer : SimulatedDevice
     public double Energy { get; set; }
 
     public override int RefreshRate { get; } = 46000;
+    public override int AlarmRefreshRate { get; } = 36000;
+
 
     private readonly List<double> speedChoices = new();
     private bool speedSetByCommand;
