@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity, AlertTriangle, Bell, ClipboardList, ChevronRight, Fan, Gauge, Layers3, LayoutGrid, LoaderCircle, Menu, Plus, Snowflake, Square, Trash2, Utensils, Volume2, VolumeX, Waves, Wifi, WifiOff, X, Zap, type LucideIcon } from 'lucide-react'
 import { DeviceCommandControls, type DevicePoint } from '../components/device-command-controls'
 import { CommandToasts } from '../components/command-toasts'
@@ -290,15 +290,29 @@ function DeviceCard({ device, selected, running, connected, hasCriticalAlarm, on
   </button>
 }
 
-function LiveAlarmPanel({ alarms, deviceNames, connected }: {
+function LiveAlarmPanel({ alarms, deviceNames, connected, detailPanelRef }: {
   alarms: AlarmEvent[]
   deviceNames: Map<string, string>
   connected: boolean
+  detailPanelRef: React.RefObject<HTMLElement | null>
 }) {
+  const [panelHeight, setPanelHeight] = useState<number>()
   const liveAlarms = getAlarmTableRows(alarms).filter((alarm) => !alarm.acknowledgedAtUtc)
   const recentAlarms = liveAlarms.slice(0, 25)
 
-  return <aside className="live-alarm-panel" aria-labelledby="live-alarm-title">
+  useLayoutEffect(() => {
+    const detailPanel = detailPanelRef.current
+    if (!detailPanel) return
+
+    const updateHeight = () => setPanelHeight(detailPanel.getBoundingClientRect().height)
+    updateHeight()
+
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(detailPanel)
+    return () => observer.disconnect()
+  }, [detailPanelRef])
+
+  return <aside className="live-alarm-panel" style={{ height: panelHeight }} aria-labelledby="live-alarm-title">
     <div className="live-alarm-header">
       <h2 id="live-alarm-title"><Bell size={18} /> Live alarms</h2>
       <span>{liveAlarms.length}</span>
@@ -321,13 +335,13 @@ function LiveAlarmPanel({ alarms, deviceNames, connected }: {
   </aside>
 }
 
-function DetailPanel({ device, connected, canRemove, removing, onRemove, children }: { device: Device; connected: boolean; canRemove: boolean; removing: boolean; onRemove: () => void; children: React.ReactNode }) {
+function DetailPanel({ device, connected, canRemove, removing, onRemove, panelRef, children }: { device: Device; connected: boolean; canRemove: boolean; removing: boolean; onRemove: () => void; panelRef: React.RefObject<HTMLElement | null>; children: React.ReactNode }) {
   const Icon = device.icon
   const unit = device.unit === 'C' ? '°C' : device.unit
   const running = isRunning(device)
   const motor = device.deviceType === 'MIXER' ? displayValue(findPoint(device.points, 'motor')?.value).trim() : ''
 
-  return <section id="equipment-detail" className="detail-panel" aria-labelledby="equipment-detail-title">
+  return <section ref={panelRef} id="equipment-detail" className="detail-panel" aria-labelledby="equipment-detail-title">
     <div className="detail-header">
       <div className="detail-title"><Icon size={27} /><div><h2 id="equipment-detail-title" tabIndex={-1}>{device.name}</h2><p>{device.description}</p></div></div>
       <div className="detail-statuses">
@@ -372,6 +386,7 @@ export default function Page() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const menuCloseButton = useRef<HTMLButtonElement>(null)
+  const detailPanelRef = useRef<HTMLElement | null>(null)
   const [inventoryStatus, setInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [inventoryAttempt, setInventoryAttempt] = useState(0)
   const [alarms, setAlarms] = useState<AlarmEvent[]>([])
@@ -849,14 +864,14 @@ export default function Page() {
             />)}</div>}
           </section>
           {selected && <>
-            <DetailPanel device={selected} connected={connected} canRemove={canCreate}
+            <DetailPanel device={selected} connected={connected} canRemove={canCreate} panelRef={detailPanelRef}
               removing={removingDeviceId === selected.id} onRemove={() => void handleRemove(selected)}>
               {!canOperate ? <p className="command-feedback">Viewer access · Monitoring only</p> : capabilityStatus === 'ready'
                 ? <DeviceCommandControls key={selected.id} profile={profile} points={selected.points} deviceName={selected.name} running={isRunning(selected)}
                     disabled={!connected || pendingDevices.has(selected.id)} onSubmit={(request) => void submit(selected.id, selected.name, request)} />
                 : <p className="command-feedback" role="status">{capabilityStatus === 'loading' ? 'Loading equipment controls…' : 'Equipment controls could not be loaded.'}</p>}
             </DetailPanel>
-            <LiveAlarmPanel alarms={alarms} deviceNames={alarmDevices} connected={connected} />
+            <LiveAlarmPanel alarms={alarms} deviceNames={alarmDevices} connected={connected} detailPanelRef={detailPanelRef} />
           </>}
         </div>
         <section id="alarms" tabIndex={-1} className="info-panel">

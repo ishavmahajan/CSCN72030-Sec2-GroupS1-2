@@ -106,12 +106,12 @@ button:disabled, select:disabled { cursor: not-allowed; opacity: .55; }
 .detail-actions .stop-action { color: #ffb0a7; border-color: #854139; background: #321713; }
 .detail-actions button:enabled:hover { border-color: var(--accent); }
 
-.live-alarm-panel { display:flex; flex-direction:column; min-width:0; max-height:620px; padding:14px; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--panel); }
+.live-alarm-panel { display:flex; flex-direction:column; min-width:0; min-height:0; padding:14px; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--panel); }
 .live-alarm-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
 .live-alarm-header h2 { display:flex; align-items:center; gap:7px; min-width:0; font-size:16px; font-weight:700; }
 .live-alarm-header h2 svg { flex:none; color:var(--accent); }
 .live-alarm-header > span { flex:none; padding:2px 7px; border-radius:99px; background:#2d3035; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
-.live-alarm-list { display:grid; min-height:0; max-height:540px; gap:8px; overflow-y:auto; padding-right:3px; overscroll-behavior:contain; scrollbar-color:#545960 transparent; scrollbar-width:thin; }
+.live-alarm-list { display:grid; flex:1; min-height:0; gap:8px; overflow-y:auto; padding-right:3px; overscroll-behavior:contain; scrollbar-color:#545960 transparent; scrollbar-width:thin; }
 .live-alarm-item { min-width:0; padding:10px; border:1px solid var(--border); border-left:3px solid var(--severity-text); border-radius:8px; background:#202226; }
 .live-alarm-item-header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px; }
 .live-alarm-item time { color:var(--muted); font-size:11px; white-space:nowrap; }
@@ -164,8 +164,6 @@ button:disabled, select:disabled { cursor: not-allowed; opacity: .55; }
 @media (max-width: 1240px) {
   .dashboard-grid { grid-template-columns: minmax(0, 1fr) minmax(230px, .8fr); }
   .equipment-section { grid-column: 1 / -1; }
-  .live-alarm-panel { max-height:420px; }
-  .live-alarm-list { max-height:330px; }
 }
 @media (max-width: 760px) {
   .app-shell { display: block; }
