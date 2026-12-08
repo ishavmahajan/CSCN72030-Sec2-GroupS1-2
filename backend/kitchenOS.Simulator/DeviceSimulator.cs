@@ -15,7 +15,6 @@ public class DeviceSimulator : IDeviceSimulator
     private readonly Dictionary<string, Task> _deviceTasks = [];
     private readonly Dictionary<string, Task> _alarmTasks = [];
     private readonly object _deviceLock = new();
-    private Dictionary<string, DeviceAlarm[]> _alarms = new(StringComparer.OrdinalIgnoreCase);
     private IMessageBus? _messageBus;
     private bool _running;
     private bool _commandsSubscribed;
@@ -120,26 +119,11 @@ public class DeviceSimulator : IDeviceSimulator
         Console.WriteLine($"Added and started simulation for device {device.DeviceId}.");
     }
 
+    // Kept for compatibility; alarm definitions are owned by each simulated device.
     public void LoadAlarms(string alarmsString)
     {
-        var parsedAlarms = JsonSerializer.Deserialize<Dictionary<string, DeviceAlarm[]>>(
-            alarmsString,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new JsonException("Alarm configuration must be a JSON object.");
-        Dictionary<string, DeviceAlarm[]> configuredAlarms =
-            new(parsedAlarms, StringComparer.OrdinalIgnoreCase);
-
-        lock (_deviceLock)
-        {
-            _alarms = configuredAlarms;
-            foreach (SimulatedDevice device in _devices)
-            {
-                ConfigureDeviceAlarms(device);
-            }
-        }
     }
 
-    // Returns the alarm definitions owned by a loaded device.
     public IReadOnlyList<DeviceAlarm> GetAlarms(string deviceId)
     {
         lock (_deviceLock)
@@ -203,8 +187,7 @@ public class DeviceSimulator : IDeviceSimulator
             }
 
             CancellationTokenSource deviceStop =
-                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            ConfigureDeviceAlarms(device);
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task deviceTask = RunDeviceSimulationAsync(device, deviceStop.Token);
             Task alarmTask = RunAlarmSimulationAsync(device, deviceStop.Token);
 
@@ -333,13 +316,6 @@ public class DeviceSimulator : IDeviceSimulator
         {
             Console.WriteLine($"Alarm simulation error for {device.DeviceId}: {ex}");
         }
-    }
-
-    private void ConfigureDeviceAlarms(SimulatedDevice device)
-    {
-        string deviceType = device.DeviceType.ToFriendlyString();
-        device.SetAlarmDefinitions(
-            _alarms.TryGetValue(deviceType, out DeviceAlarm[]? alarms) ? alarms : []);
     }
 
     private async Task OnCommand(DeviceCommand command, CancellationToken cancellationToken)

@@ -16,9 +16,19 @@ public class WalkInFreezer : SimulatedDevice
 
     public override int RefreshRate { get; } = 101000;
     public override int AlarmRefreshRate { get; } = 43000;
-
-
-
+    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
+    [
+        new("over-temperature", "critical", "Freezer air temperature stayed above the high limit after the alarm delay"),
+        new("under-temperature", "warning", "Freezer air temperature stayed below the low limit after the alarm delay"),
+        new("door-open", "warning", "Freezer door has been open longer than the door alarm delay"),
+        new("fault", "critical", "Freezer compressor overload protection tripped"),
+        new("evaporator-fan-stalled", "critical", "Freezer evaporator fan stopped while cooling"),
+        new("defrost-timeout", "warning", "Freezer defrost cycle did not finish"),
+        new("evaporator-iced", "warning", "Ice is obstructing the freezer evaporator"),
+        new("air-probe-fault", "critical", "Freezer air temperature probe is disconnected or shorted"),
+        new("drain-pan-high-level", "warning", "Freezer drain pan high-level switch is active"),
+        new("refrigerant-pressure-low", "critical", "Freezer refrigeration circuit pressure is low")
+    ];
 
     private readonly List<string> doorChoices = new();
     private bool doorSetByCommand;

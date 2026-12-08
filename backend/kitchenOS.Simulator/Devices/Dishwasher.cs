@@ -15,7 +15,19 @@ public class Dishwasher : SimulatedDevice
     public double Power { get; set; }
     public override int RefreshRate { get; } = 55000;
     public override int AlarmRefreshRate {get; } = 125000;
-
+    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
+    [
+        new("fault", "critical", "Dishwasher circulation pump overload protection tripped"),
+        new("cycle-fault", "warning", "Dishwasher restarted after a power interruption and the cycle was aborted"),
+        new("low-level", "warning", "Detergent level is low"),
+        new("fill-timeout", "warning", "Dishwasher did not reach its fill level in time"),
+        new("drain-timeout", "warning", "Dishwasher water level did not fall during draining"),
+        new("water-level-high", "critical", "Dishwasher high-level float tripped during fill"),
+        new("door-unlatched", "warning", "Dishwasher door unlatched during a cycle"),
+        new("rinse-temperature-low", "warning", "Dishwasher rinse water did not reach the target temperature"),
+        new("wash-pressure-low", "warning", "Wash manifold pressure stayed low with the circulation pump running"),
+        new("detergent-dispenser-fault", "warning", "Detergent dosing pump did not confirm delivery during the wash cycle")
+    ];
 
     public double Energy { get; set; }
 

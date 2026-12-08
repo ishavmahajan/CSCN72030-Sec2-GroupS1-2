@@ -20,6 +20,19 @@ public class Burner
 public class Stove : SimulatedDevice
 {
     public List<Burner> Burners { get; set; } = new();
+    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
+    [
+        new("over-temperature", "critical", "Burner high-limit protection tripped"),
+        new("fault", "warning", "No current detected while the burner heating element was energized"),
+        new("contactor-feedback-fault", "critical", "Burner contactor did not confirm closure after a start command"),
+        new("burner-stuck-on", "critical", "Burner remains energized after a stop command"),
+        new("burner-sensor-fault", "warning", "Burner temperature sensor stopped reporting"),
+        new("power-phase-loss", "critical", "Stove power monitor detected a missing supply phase"),
+        new("burner-current-high", "critical", "Burner current exceeds its rated limit"),
+        new("control-panel-fault", "warning", "Stove control panel is unresponsive"),
+        new("supply-voltage-low", "warning", "Stove supply voltage is too low"),
+        new("cooling-fan-fault", "warning", "Stove electronics cooling fan is commanded on but has no speed feedback")
+    ];
 
     public Stove() : base( DeviceTypes.Stove)
     {

@@ -87,5 +87,9 @@ public class DeviceSimulatorPublishingTests
     private sealed class FastAlarmSink : kitchenOS.Simulator.Devices.Sink
     {
         public override int AlarmRefreshRate => 1;
+        public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
+        [
+            new("leak", "critical", "Leak sensor beneath the sink detected water")
+        ];
     }
 }

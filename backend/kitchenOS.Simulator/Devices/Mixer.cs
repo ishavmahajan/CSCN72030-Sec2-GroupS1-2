@@ -14,6 +14,19 @@ public class Mixer : SimulatedDevice
 
     public override int RefreshRate { get; } = 46000;
     public override int AlarmRefreshRate { get; } = 18000;
+    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
+    [
+        new("fault", "critical", "Mixer motor overload protection tripped"),
+        new("bowl-unlatched", "warning", "Mixer bowl latch opened during operation"),
+        new("guard-open", "warning", "Mixer guard opened during operation"),
+        new("agitator-jammed", "critical", "Mixer drive detected high motor current with the agitator stopped"),
+        new("speed-feedback-lost", "warning", "Mixer speed sensor stopped reporting"),
+        new("speed-mismatch", "warning", "Mixer speed differs from the commanded speed"),
+        new("vibration-high", "warning", "Mixer vibration exceeds its operating limit"),
+        new("motor-thermal-trip", "critical", "Mixer motor winding thermal switch tripped"),
+        new("guard-interlock-fault", "critical", "Mixer guard interlock channels disagree and the drive is inhibited"),
+        new("stop-feedback-fault", "critical", "Mixer drive still reports shaft motion after the stop timeout")
+    ];
 
 
     private readonly List<double> speedChoices = new();

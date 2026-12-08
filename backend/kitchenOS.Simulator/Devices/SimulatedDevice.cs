@@ -10,13 +10,12 @@ public abstract class SimulatedDevice : ISimulatedDevice
 {
     protected JsonElement _json;
     private readonly Random _alarmRandom = new();
-    private IReadOnlyList<DeviceAlarm> _alarmDefinitions = Array.Empty<DeviceAlarm>();
 
     public string DeviceName { get; set; }
     public string Description { get; private set; }
     public virtual int RefreshRate { get; } = 50000;
     public virtual int AlarmRefreshRate { get; } = 25000;
-    internal IReadOnlyList<DeviceAlarm> AlarmDefinitions => _alarmDefinitions;
+    public virtual IReadOnlyList<DeviceAlarm> AlarmDefinitions => Array.Empty<DeviceAlarm>();
 
 
     public SimulatedDevice(DeviceTypes deviceType)
@@ -34,21 +33,16 @@ public abstract class SimulatedDevice : ISimulatedDevice
     {
     }
 
-    internal void SetAlarmDefinitions(IEnumerable<DeviceAlarm> alarmDefinitions)
-    {
-        _alarmDefinitions = Array.AsReadOnly(alarmDefinitions.ToArray());
-    }
-
     internal async Task RunAlarmPublicationAsync(
         Func<DeviceAlarm, CancellationToken, Task> publishAlarm,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(publishAlarm);
 
-        while (_alarmDefinitions.Count > 0)
+        while (AlarmDefinitions.Count > 0)
         {
             await Task.Delay(GetNextAlarmInterval(), cancellationToken);
-            DeviceAlarm alarm = _alarmDefinitions[_alarmRandom.Next(_alarmDefinitions.Count)];
+            DeviceAlarm alarm = AlarmDefinitions[_alarmRandom.Next(AlarmDefinitions.Count)];
             await publishAlarm(alarm, cancellationToken);
         }
     }
