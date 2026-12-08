@@ -290,6 +290,36 @@ function DeviceCard({ device, selected, running, connected, hasCriticalAlarm, on
   </button>
 }
 
+function LiveAlarmPanel({ alarms, deviceNames, connected }: {
+  alarms: AlarmEvent[]
+  deviceNames: Map<string, string>
+  connected: boolean
+}) {
+  const recentAlarms = alarms.slice(0, 25)
+
+  return <aside className="live-alarm-panel" aria-labelledby="live-alarm-title">
+    <div className="live-alarm-header">
+      <h2 id="live-alarm-title"><Bell size={18} /> Live alarms</h2>
+      <span>{alarms.length}</span>
+    </div>
+    {recentAlarms.length > 0 ? <div className="live-alarm-list" role="region" aria-label="Recent published alarms" tabIndex={0}>
+      {recentAlarms.map((alarm) => {
+        const severity = alarm.severity.trim().toLowerCase()
+        return <article className="live-alarm-item alarm-row" data-severity={severity} key={alarm.alarmId}>
+          <div className="live-alarm-item-header">
+            <span className="alarm-severity">{alarm.severity}</span>
+            <time dateTime={alarm.timestamp}>{new Date(alarm.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+          </div>
+          <strong>{deviceNames.get(alarm.deviceId) ?? alarm.deviceId}</strong>
+          <p>{alarm.text}</p>
+          <span className="alarm-code">{alarm.code}</span>
+        </article>
+      })}
+    </div> : <p className="live-alarm-empty">{connected ? 'No alarms have been published.' : 'Waiting for live alarm events…'}</p>}
+    <a className="live-alarm-history-link" href="#alarms">View alarm history <ChevronRight size={15} /></a>
+  </aside>
+}
+
 function DetailPanel({ device, connected, canRemove, removing, onRemove, children }: { device: Device; connected: boolean; canRemove: boolean; removing: boolean; onRemove: () => void; children: React.ReactNode }) {
   const Icon = device.icon
   const unit = device.unit === 'C' ? '°C' : device.unit
@@ -674,7 +704,7 @@ export default function Page() {
 
   function selectDevice(id: string) {
     setSelectedId(id)
-    if (window.matchMedia('(max-width: 1100px)').matches) {
+    if (window.matchMedia('(max-width: 1240px)').matches) {
       document.getElementById('equipment-detail-title')?.focus({ preventScroll: true })
       document.getElementById('equipment-detail')?.scrollIntoView({ block: 'start' })
     }
@@ -821,13 +851,16 @@ export default function Page() {
               connected={connected} hasCriticalAlarm={criticalDeviceIds.has(device.id)} onSelect={() => selectDevice(device.id)}
             />)}</div>}
           </section>
-          {selected && <DetailPanel device={selected} connected={connected} canRemove={canCreate}
-            removing={removingDeviceId === selected.id} onRemove={() => void handleRemove(selected)}>
-            {!canOperate ? <p className="command-feedback">Viewer access · Monitoring only</p> : capabilityStatus === 'ready'
-              ? <DeviceCommandControls key={selected.id} profile={profile} points={selected.points} deviceName={selected.name} running={isRunning(selected)}
-                  disabled={!connected || pendingDevices.has(selected.id)} onSubmit={(request) => void submit(selected.id, selected.name, request)} />
-              : <p className="command-feedback" role="status">{capabilityStatus === 'loading' ? 'Loading equipment controls…' : 'Equipment controls could not be loaded.'}</p>}
-          </DetailPanel>}
+          {selected && <>
+            <DetailPanel device={selected} connected={connected} canRemove={canCreate}
+              removing={removingDeviceId === selected.id} onRemove={() => void handleRemove(selected)}>
+              {!canOperate ? <p className="command-feedback">Viewer access · Monitoring only</p> : capabilityStatus === 'ready'
+                ? <DeviceCommandControls key={selected.id} profile={profile} points={selected.points} deviceName={selected.name} running={isRunning(selected)}
+                    disabled={!connected || pendingDevices.has(selected.id)} onSubmit={(request) => void submit(selected.id, selected.name, request)} />
+                : <p className="command-feedback" role="status">{capabilityStatus === 'loading' ? 'Loading equipment controls…' : 'Equipment controls could not be loaded.'}</p>}
+            </DetailPanel>
+            <LiveAlarmPanel alarms={alarms} deviceNames={alarmDevices} connected={connected} />
+          </>}
         </div>
         <section id="alarms" tabIndex={-1} className="info-panel">
           <div className="panel-title">
