@@ -295,12 +295,13 @@ function LiveAlarmPanel({ alarms, deviceNames, connected }: {
   deviceNames: Map<string, string>
   connected: boolean
 }) {
-  const recentAlarms = alarms.slice(0, 25)
+  const liveAlarms = getAlarmTableRows(alarms).filter((alarm) => !alarm.acknowledgedAtUtc)
+  const recentAlarms = liveAlarms.slice(0, 25)
 
   return <aside className="live-alarm-panel" aria-labelledby="live-alarm-title">
     <div className="live-alarm-header">
       <h2 id="live-alarm-title"><Bell size={18} /> Live alarms</h2>
-      <span>{alarms.length}</span>
+      <span>{liveAlarms.length}</span>
     </div>
     {recentAlarms.length > 0 ? <div className="live-alarm-list" role="region" aria-label="Recent published alarms" tabIndex={0}>
       {recentAlarms.map((alarm) => {
@@ -315,7 +316,7 @@ function LiveAlarmPanel({ alarms, deviceNames, connected }: {
           <span className="alarm-code">{alarm.code}</span>
         </article>
       })}
-    </div> : <p className="live-alarm-empty">{connected ? 'No alarms have been published.' : 'Waiting for live alarm events…'}</p>}
+    </div> : <p className="live-alarm-empty">{connected ? 'No unacknowledged alarms.' : 'Waiting for live alarm events…'}</p>}
     <a className="live-alarm-history-link" href="#alarms">View alarm history <ChevronRight size={15} /></a>
   </aside>
 }
@@ -486,11 +487,6 @@ export default function Page() {
 
             const level = severity.trim().toLowerCase()
             playAlarmSound(level)
-            showToast({
-              deviceName: `${severity.trim()} alarm · ${message.deviceId}`,
-              kind: level === 'critical' || level === 'warning' ? level : 'alarm',
-              text: `${text} (${code})`,
-            })
             setAlarms((current) => mergeAlarms(current, [{
               alarmId,
               deviceId: message.deviceId,
@@ -619,7 +615,8 @@ export default function Page() {
 
           const acknowledgement = await response.json() as AlarmAcknowledgement
           succeeded.add(alarm.alarmId)
-          setAlarms((current) => current.map((item) => item.alarmId === acknowledgement.alarmId
+          const acknowledgedGroup = alarmGroupKey(alarm)
+          setAlarms((current) => current.map((item) => alarmGroupKey(item) === acknowledgedGroup
             ? {
               ...item,
               acknowledgedByOperatorId: acknowledgement.operatorId,
