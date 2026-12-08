@@ -10,24 +10,16 @@ namespace kitchenOS.Simulator;
 
 public class DeviceSimulator : IDeviceSimulator
 {
-    private static readonly TimeSpan AlarmInterval = TimeSpan.FromSeconds(20);
     private readonly List<SimulatedDevice> _devices = [];
     private readonly Dictionary<string, CancellationTokenSource> _deviceStops = [];
     private readonly Dictionary<string, Task> _deviceTasks = [];
     private readonly Dictionary<string, Task> _alarmTasks = [];
     private readonly object _deviceLock = new();
     private Dictionary<string, DeviceAlarm[]> _alarms = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Random _random;
     private IMessageBus? _messageBus;
     private bool _running;
     private bool _commandsSubscribed;
     private bool _inventoryUpdatesSubscribed;
-
-    // An optional random source keeps alarm generation deterministic in tests.
-    public DeviceSimulator(Random? random = null)
-    {
-        _random = random ?? new Random();
-    }
 
     public void Load(string devicesString, string simulationString, IMessageBus messageBus)
     {
@@ -134,25 +126,32 @@ public class DeviceSimulator : IDeviceSimulator
             alarmsString,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new JsonException("Alarm configuration must be a JSON object.");
-        _alarms = new Dictionary<string, DeviceAlarm[]>(parsedAlarms, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, DeviceAlarm[]> configuredAlarms =
+            new(parsedAlarms, StringComparer.OrdinalIgnoreCase);
+
+        lock (_deviceLock)
+        {
+            _alarms = configuredAlarms;
+            foreach (SimulatedDevice device in _devices)
+            {
+                ConfigureDeviceAlarms(device);
+            }
+        }
     }
 
-    // Returns the configured alarm definitions for a loaded device.
+    // Returns the alarm definitions owned by a loaded device.
     public IReadOnlyList<DeviceAlarm> GetAlarms(string deviceId)
     {
-        SimulatedDevice? device = _devices.Find(candidate => candidate.DeviceId == deviceId);
-        if (device is null)
+        lock (_deviceLock)
         {
-            throw new KeyNotFoundException($"Device '{deviceId}' was not found.");
-        }
+            SimulatedDevice? device = _devices.Find(candidate => candidate.DeviceId == deviceId);
+            if (device is null)
+            {
+                throw new KeyNotFoundException($"Device '{deviceId}' was not found.");
+            }
 
-        string deviceType = device.DeviceType.ToFriendlyString();
-        if (!_alarms.TryGetValue(deviceType, out DeviceAlarm[]? alarms))
-        {
-            throw new KeyNotFoundException($"No alarm configuration was found for device type '{deviceType}'.");
+            return device.AlarmDefinitions;
         }
-
-        return Array.AsReadOnly(alarms);
     }
 
     public void UpdateProperties()
@@ -169,34 +168,6 @@ public class DeviceSimulator : IDeviceSimulator
         {
             await PublishTelemetry(device, cancellationToken);
         }
-    }
-
-    public async Task PublishAlarms(CancellationToken cancellationToken = default)
-    {
-        // if (_devices.Count == 0)
-        // {
-        //     throw new InvalidOperationException("Load devices before publishing alarms.");
-        // }
-
-        SimulatedDevice selectedDevice;
-        DeviceAlarm selectedAlarm;
-        lock (_random)
-        {
-            var candidates = _devices
-                .Select(device => (Device: device, Alarms: GetAlarms(device.DeviceId)))
-                .Where(candidate => candidate.Alarms.Count > 0)
-                .ToArray();
-            if (candidates.Length == 0)
-            {
-                throw new InvalidOperationException("No configured alarms are available for the loaded devices.");
-            }
-
-            var selected = candidates[_random.Next(candidates.Length)];
-            selectedDevice = selected.Device;
-            selectedAlarm = selected.Alarms[_random.Next(selected.Alarms.Count)];
-        }
-
-        await PublishAlarm(selectedDevice, selectedAlarm, cancellationToken);
     }
 
     public async Task Start(CancellationToken cancellationToken = default)
@@ -233,6 +204,7 @@ public class DeviceSimulator : IDeviceSimulator
 
             CancellationTokenSource deviceStop =
                 CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            ConfigureDeviceAlarms(device);
             Task deviceTask = RunDeviceSimulationAsync(device, deviceStop.Token);
             Task alarmTask = RunAlarmSimulationAsync(device, deviceStop.Token);
 
@@ -349,29 +321,9 @@ public class DeviceSimulator : IDeviceSimulator
     {
         try
         {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                DeviceAlarm[] configuredAlarms = _alarms.TryGetValue(
-                    device.DeviceType.ToFriendlyString(),
-                    out DeviceAlarm[]? alarms)
-                    ? alarms
-                    : [];
-
-                if (configuredAlarms.Length > 0)
-                {
-                    DeviceAlarm selectedAlarm;
-                    lock (_random)
-                    {
-                        selectedAlarm = configuredAlarms[_random.Next(configuredAlarms.Length)];
-                    }
-
-                   
-
-                    await PublishAlarm(device, selectedAlarm, cancellationToken);
-                }
-
-                await Task.Delay(device.AlarmRefreshRate, cancellationToken);
-            }
+            await device.RunAlarmPublicationAsync(
+                (alarm, token) => PublishAlarm(device, alarm, token),
+                cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -381,6 +333,13 @@ public class DeviceSimulator : IDeviceSimulator
         {
             Console.WriteLine($"Alarm simulation error for {device.DeviceId}: {ex}");
         }
+    }
+
+    private void ConfigureDeviceAlarms(SimulatedDevice device)
+    {
+        string deviceType = device.DeviceType.ToFriendlyString();
+        device.SetAlarmDefinitions(
+            _alarms.TryGetValue(deviceType, out DeviceAlarm[]? alarms) ? alarms : []);
     }
 
     private async Task OnCommand(DeviceCommand command, CancellationToken cancellationToken)

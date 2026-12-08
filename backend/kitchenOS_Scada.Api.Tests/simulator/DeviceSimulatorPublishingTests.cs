@@ -47,41 +47,45 @@ public class DeviceSimulatorPublishingTests
     }
 
     [TestMethod]
-    public async Task PublishAlarms_PublishesExactlyOneApplicableRandomAlarm()
+    public async Task DeviceAlarmTasks_PublishEachDevicesOwnConfiguredAlarm()
     {
-        var simulator = new DeviceSimulator(new Random(1234));
+        var simulator = new DeviceSimulator();
         var messageBus = new RecordingMessageBus();
 
         simulator.Load(
-            """
-            [
-              { "deviceId": "MIX-001", "deviceName": "Mixer-1", "deviceType": "MIXER" },
-              { "deviceId": "SNK-001", "deviceName": "Sink-1", "deviceType": "SINK" }
-            ]
-            """,
+            "[]",
             DeviceSimulatorTestData.SimulationJson,
             messageBus);
         simulator.LoadAlarms(DeviceSimulatorTestData.AlarmJson);
 
-        await simulator.PublishAlarms();
+        var sink = new FastAlarmSink();
+        sink.setDeviceId("SNK-001");
 
-        var alarmMessages = messageBus.Messages
-            .Where(message => message.Channel == MessageChannels.AlarmEvents)
-            .ToArray();
-        Assert.AreEqual(1, alarmMessages.Length);
+        await simulator.StartDeviceSimulation(sink, CancellationToken.None);
+        try
+        {
+            await messageBus.WaitForAlarmAsync("SNK-001");
+        }
+        finally
+        {
+            await simulator.StopDeviceSimulationAsync("SNK-001");
+        }
 
-        var alarmMessage = alarmMessages[0];
+        var alarmMessage = messageBus.Messages.First(message =>
+            message.Channel == MessageChannels.AlarmEvents);
         var envelope = alarmMessage.Message as EventEnvelope;
         Assert.IsNotNull(envelope);
         Assert.AreEqual("alarm", envelope.EventName);
-        Assert.IsTrue(envelope.DeviceId is "MIX-001" or "SNK-001");
+        Assert.AreEqual("SNK-001", envelope.DeviceId);
         Assert.IsInstanceOfType(envelope.Message, typeof(AlarmBody));
 
         var body = (AlarmBody)envelope.Message;
-        var applicableAlarms = simulator.GetAlarms(envelope.DeviceId);
-        Assert.IsTrue(applicableAlarms.Any(alarm =>
-            alarm.Code == body.Code &&
-            alarm.Severity == body.Severity &&
-            alarm.Text == body.Text));
+        Assert.AreEqual("leak", body.Code);
+        Assert.AreEqual("critical", body.Severity);
+    }
+
+    private sealed class FastAlarmSink : kitchenOS.Simulator.Devices.Sink
+    {
+        public override int AlarmRefreshRate => 1;
     }
 }

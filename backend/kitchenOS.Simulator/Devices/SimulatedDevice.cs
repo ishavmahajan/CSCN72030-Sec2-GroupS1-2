@@ -1,4 +1,5 @@
 using System.Text.Json;
+using kitchenOS.Simulator;
 using kitchenOS_Scada.Contract.Enums;
 
 namespace kitchenOS.Simulator.Devices;
@@ -8,11 +9,14 @@ namespace kitchenOS.Simulator.Devices;
 public abstract class SimulatedDevice : ISimulatedDevice
 {
     protected JsonElement _json;
+    private readonly Random _alarmRandom = new();
+    private IReadOnlyList<DeviceAlarm> _alarmDefinitions = Array.Empty<DeviceAlarm>();
 
     public string DeviceName { get; set; }
     public string Description { get; private set; }
     public virtual int RefreshRate { get; } = 50000;
-    public virtual int AlarmRefreshRate {get; } = 50000;
+    public virtual int AlarmRefreshRate { get; } = 25000;
+    internal IReadOnlyList<DeviceAlarm> AlarmDefinitions => _alarmDefinitions;
 
 
     public SimulatedDevice(DeviceTypes deviceType)
@@ -28,6 +32,40 @@ public abstract class SimulatedDevice : ISimulatedDevice
 
     public virtual void UpdateProperties(Random random)
     {
+    }
+
+    internal void SetAlarmDefinitions(IEnumerable<DeviceAlarm> alarmDefinitions)
+    {
+        _alarmDefinitions = Array.AsReadOnly(alarmDefinitions.ToArray());
+    }
+
+    internal async Task RunAlarmPublicationAsync(
+        Func<DeviceAlarm, CancellationToken, Task> publishAlarm,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(publishAlarm);
+
+        while (_alarmDefinitions.Count > 0)
+        {
+            await Task.Delay(GetNextAlarmInterval(), cancellationToken);
+            DeviceAlarm alarm = _alarmDefinitions[_alarmRandom.Next(_alarmDefinitions.Count)];
+            await publishAlarm(alarm, cancellationToken);
+        }
+    }
+
+    private TimeSpan GetNextAlarmInterval()
+    {
+        if (AlarmRefreshRate <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Device '{DeviceId}' must have a positive alarm refresh rate.");
+        }
+
+        long refreshRate = AlarmRefreshRate;
+        long variation = Math.Max(1L, refreshRate / 2);
+        long minimum = Math.Max(1L, refreshRate - variation);
+        long maximumExclusive = refreshRate + variation + 1;
+        return TimeSpan.FromMilliseconds(_alarmRandom.NextInt64(minimum, maximumExclusive));
     }
 
     public virtual ISimulatedDevice setJson(JsonElement json)

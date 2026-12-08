@@ -102,5 +102,16 @@ internal sealed class RecordingMessageBus : IMessageBus
         }
     }
 
+    public async Task WaitForAlarmAsync(string deviceId)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        while (!_messages.Any(message => message.Channel == MessageChannels.AlarmEvents &&
+            message.Message is EventEnvelope envelope &&
+            envelope.EventName == "alarm" && envelope.DeviceId == deviceId))
+        {
+            await _published.WaitAsync(timeout.Token);
+        }
+    }
+
     public Task DispatchAsync(string channel, object message) => _handlers[channel](message);
 }

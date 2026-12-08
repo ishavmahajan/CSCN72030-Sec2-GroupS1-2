@@ -13,7 +13,7 @@ public class ExhaustFan : SimulatedDevice
     public double Power { get; set; }
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 31000;
-    public override int AlarmRefreshRate {get; } = 200000;
+    public override int AlarmRefreshRate {get; } = 100000;
 
 
     public ExhaustFan() : base( DeviceTypes.ExhaustFan)

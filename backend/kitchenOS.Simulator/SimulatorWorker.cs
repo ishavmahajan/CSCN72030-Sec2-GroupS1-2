@@ -23,8 +23,8 @@ internal sealed class SimulatorWorker(
         string simulationJson = await File.ReadAllTextAsync(simulationPath, stoppingToken);
         string alarmsJson = await File.ReadAllTextAsync(alarmsPath, stoppingToken);
 
-        simulator.Load(devicesJson, simulationJson, messageBus);
         simulator.LoadAlarms(alarmsJson);
+        simulator.Load(devicesJson, simulationJson, messageBus);
         await simulator.Start(stoppingToken);
 
         try

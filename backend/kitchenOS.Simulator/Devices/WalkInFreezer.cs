@@ -15,7 +15,7 @@ public class WalkInFreezer : SimulatedDevice
     public bool IsRunning { get; private set; } = true;
 
     public override int RefreshRate { get; } = 101000;
-    public override int AlarmRefreshRate { get; } = 86000;
+    public override int AlarmRefreshRate { get; } = 43000;
 
 
 
