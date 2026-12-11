@@ -17,6 +17,8 @@ public class Mixer : SimulatedDevice
     private readonly List<double> speedChoices = new();
     private bool speedSetByCommand;
 
+    private bool motorSetByCommand;
+
     public Mixer() : base( DeviceTypes.Mixer)
     {
     }
@@ -38,9 +40,13 @@ public class Mixer : SimulatedDevice
     {
         Random random = new Random();
         JsonElement json = _json;
-        Motor = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "motor"));
-        Mode = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "mode"), Mode, false);
-        Speed = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "speed"), Speed, false);
+        Motor = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "motor"), Motor, motorSetByCommand);
+        if (!string.Equals(Motor, "off", StringComparison.OrdinalIgnoreCase))
+        {
+            Mode = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "mode"), Mode, false);
+        }
+
+        Speed = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "speed"), Speed, speedSetByCommand);
         Power = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "power"), Power, false);
         Energy = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "energy"), Energy, false);
     }
@@ -53,13 +59,14 @@ public class Mixer : SimulatedDevice
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = string.Equals(Motor, "off", StringComparison.OrdinalIgnoreCase);
         return new List<PointReading>
         {
             new PointReading("motor", Motor, null, null),
             new PointReading("mode", Mode, null, null),
-            new PointReading("speed", Speed, "rpm", null),
-            new PointReading("power", Power, "W", null),
-            new PointReading("energy", Energy, "kWh", null)
+            new PointReading("speed", isOff ? 0 : Speed, "rpm", null),
+            new PointReading("power", isOff ? 0 : Power, "W", null),
+            new PointReading("energy", isOff ? 0 : Energy, "kWh", null)
         };
     }
 
@@ -75,6 +82,7 @@ public class Mixer : SimulatedDevice
         if (name == "motor" && value is string motor)
         {
             Motor = motor;
+            motorSetByCommand = true;
             reason = null;
             return true;
         }
@@ -86,12 +94,14 @@ public class Mixer : SimulatedDevice
     public override bool StartComponent(string? component)
     {
         Motor = "on";
+        motorSetByCommand = true;
         return true;
     }
 
     public override bool StopComponent(string? component)
     {
         Motor = "off";
+        motorSetByCommand = true;
         return true;
     }
 

@@ -14,6 +14,8 @@ public class ExhaustFan : SimulatedDevice
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 31000;
 
+    private bool powerStateSetByCommand;
+
     public ExhaustFan() : base( DeviceTypes.ExhaustFan)
     {
     }
@@ -38,21 +40,22 @@ public class ExhaustFan : SimulatedDevice
         FanSpeed = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "fanSpeed"), FanSpeed, false);
         Airflow = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "airflow"), Airflow, false);
         Filter = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "filter"), Filter, false);
-        PowerState = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "powerState"), PowerState, false);
+        PowerState = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "powerState"), PowerState, powerStateSetByCommand);
         Power = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "power"), Power, false);
         Energy = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "energy"), Energy, false);
     }
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = string.Equals(PowerState, "off", StringComparison.OrdinalIgnoreCase);
         return new List<PointReading>
         {
-            new PointReading("fanSpeed", FanSpeed, "%", null),
-            new PointReading("airflow", Airflow, "m3/h", null),
+            new PointReading("fanSpeed", isOff ? 0 : FanSpeed, "%", null),
+            new PointReading("airflow", isOff ? 0 : Airflow, "m3/h", null),
             new PointReading("filter", Filter, null, null),
             new PointReading("powerState", PowerState, null, null),
-            new PointReading("power", Power, "W", null),
-            new PointReading("energy", Energy, "kWh", null)
+            new PointReading("power", isOff ? 0 : Power, "W", null),
+            new PointReading("energy", isOff ? 0 : Energy, "kWh", null)
         };
     }
 
@@ -69,6 +72,7 @@ public class ExhaustFan : SimulatedDevice
         if (name == "powerState" && value is string powerState)
         {
             PowerState = powerState;
+            powerStateSetByCommand = true;
             reason = null;
             return true;
         }
@@ -80,12 +84,14 @@ public class ExhaustFan : SimulatedDevice
     public override bool StartComponent(string? component)
     {
         PowerState = "on";
+        powerStateSetByCommand = true;
         return true;
     }
 
     public override bool StopComponent(string? component)
     {
         PowerState = "off";
+        powerStateSetByCommand = true;
         return true;
     }
 }

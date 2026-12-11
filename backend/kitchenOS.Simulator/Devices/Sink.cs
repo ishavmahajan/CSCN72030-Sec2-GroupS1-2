@@ -57,12 +57,13 @@ public class Sink : SimulatedDevice
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = string.Equals(Valve, "closed", StringComparison.OrdinalIgnoreCase);
         return new List<PointReading>
         {
             new PointReading("temperature", Temperature, "C", null),
             new PointReading("setpoint", Setpoint, "C", null),
             new PointReading("mode", Mode, null, null),
-            new PointReading("flow", Flow, "L/min", null),
+            new PointReading("flow", isOff ? 0 : Flow, "L/min", null),
             new PointReading("consumption", Consumption, "L", null),
             new PointReading("leak", Leak, null, null),
             new PointReading("valve", Valve, null, null)

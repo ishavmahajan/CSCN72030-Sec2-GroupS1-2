@@ -50,15 +50,16 @@ public class Oven : SimulatedDevice
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = string.Equals(Mode, "off", StringComparison.OrdinalIgnoreCase);
         return new List<PointReading>
         {
             new PointReading("temperature", Temperature, "C", null),
             new PointReading("setpoint", Setpoint, "C", null),
-            new PointReading("timer", Timer, "s", null),
+            new PointReading("timer", isOff ? 0 : Timer, "s", null),
             new PointReading("door", Door, null, null),
             new PointReading("mode", Mode, null, null),
-            new PointReading("power", Power, "W", null),
-            new PointReading("energy", Energy, "kWh", null)
+            new PointReading("power", isOff ? 0 : Power, "W", null),
+            new PointReading("energy", isOff ? 0 : Energy, "kWh", null)
         };
     }
 

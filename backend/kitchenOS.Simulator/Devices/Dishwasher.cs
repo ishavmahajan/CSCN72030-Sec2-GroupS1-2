@@ -17,6 +17,8 @@ public class Dishwasher : SimulatedDevice
 
     public double Energy { get; set; }
 
+    private bool cycleSetByCommand;
+
     public Dishwasher() : base(DeviceTypes.Dishwasher)
     {
     }
@@ -41,16 +43,18 @@ public class Dishwasher : SimulatedDevice
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = string.Equals(Cycle, "idle", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Cycle, "completed", StringComparison.OrdinalIgnoreCase);
         return new List<PointReading>
         {
             new PointReading("temperature", Temperature, "C", null),
             new PointReading("setpoint", Setpoint, "C", null),
             new PointReading("cycle", Cycle, null, null),
             new PointReading("mode", Mode, null, null),
-            new PointReading("waterLevel", WaterLevel, "%", null),
+            new PointReading("waterLevel", isOff ? 0 : WaterLevel, "%", null),
             new PointReading("detergent", Detergent, "%", null),
-            new PointReading("power", Power, "W", null),
-            new PointReading("energy", Energy, "kWh", null)
+            new PointReading("power", isOff ? 0 : Power, "W", null),
+            new PointReading("energy", isOff ? 0 : Energy, "kWh", null)
 
         };
     }
@@ -67,6 +71,7 @@ public class Dishwasher : SimulatedDevice
         if (name == "cycle" && value is string cycle)
         {
             Cycle = cycle;
+            cycleSetByCommand = true;
             reason = null;
             return true;
         }
@@ -86,6 +91,7 @@ public class Dishwasher : SimulatedDevice
     {
         // Starting the dishwasher transitions its cycle to running.
         Cycle = "running";
+        cycleSetByCommand = true;
         return true;
     }
 
@@ -95,7 +101,7 @@ public class Dishwasher : SimulatedDevice
         JsonElement json = _json;
         Temperature = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "temperature"), Temperature, false);
         // Setpoint = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "setpoint"), Setpoint, false);
-        Cycle = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "cycle"));
+        Cycle = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "cycle"), Cycle, cycleSetByCommand);
         // Mode = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "mode"), Mode, false);
         WaterLevel = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "waterLevel"), WaterLevel, false);
         Detergent = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "detergent"), Detergent, false);
@@ -107,6 +113,7 @@ public class Dishwasher : SimulatedDevice
     public override bool StopComponent(string? component)
     {
         Cycle = "idle";
+        cycleSetByCommand = true;
         return true;
     }
 

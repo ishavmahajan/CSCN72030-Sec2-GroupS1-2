@@ -59,15 +59,16 @@ public class WalkInFreezer : SimulatedDevice
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = !IsRunning;
         return new List<PointReading>
         {
             new PointReading("temperature", Temperature, "C", null),
             new PointReading("setpoint", Setpoint, "C", null),
             new PointReading("mode", Mode, null, null),
-            new PointReading("compressor", Compressor, null, null),
+            new PointReading("compressor", isOff ? "off" : Compressor, null, null),
             new PointReading("door", Door, null, null),
-            new PointReading("power", Power, "W", null),
-            new PointReading("energy", Energy, "kWh", null),
+            new PointReading("power", isOff ? 0 : Power, "W", null),
+            new PointReading("energy", isOff ? 0 : Energy, "kWh", null),
             new PointReading("isRunning", IsRunning, null, null)
         };
     }

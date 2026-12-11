@@ -18,6 +18,8 @@ public class Blender : SimulatedDevice
     private readonly List<double> speedChoices = new();
     private bool speedSetByCommand;
 
+    private bool motorSetByCommand;
+
     public Blender() : base(DeviceTypes.Blender)
     {
         
@@ -39,7 +41,7 @@ public class Blender : SimulatedDevice
     {
         Random random = new Random();
         JsonElement json = _json;
-        Motor = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "motor"));
+        Motor = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "motor"), Motor, motorSetByCommand);
         // Mode = DeviceJson.Pick(random, DeviceJson.ReadTextList(json, "mode"));
         Speed = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "speed"), Speed, false);
         Power = DeviceJson.Pick(random, DeviceJson.ReadNumberList(json, "power"), Power, false);
@@ -55,13 +57,14 @@ public class Blender : SimulatedDevice
 
     public override List<PointReading> ReadPoints()
     {
+        bool isOff = string.Equals(Motor, "off", StringComparison.OrdinalIgnoreCase);
         return new List<PointReading>
         {
             new PointReading("motor", Motor, null, null),
             new PointReading("mode", Mode, null, null),
-            new PointReading("speed", Speed, "rpm", null),
-            new PointReading("power", Power, "W", null),
-            new PointReading("energy", Energy, "kWh", null)
+            new PointReading("speed", isOff ? 0 : Speed, "rpm", null),
+            new PointReading("power", isOff ? 0 : Power, "W", null),
+            new PointReading("energy", isOff ? 0 : Energy, "kWh", null)
         };
     }
 
@@ -77,6 +80,7 @@ public class Blender : SimulatedDevice
         if (name == "motor" && value is string motor)
         {
             Motor = motor;
+            motorSetByCommand = true;
             reason = null;
             return true;
         }
@@ -88,12 +92,14 @@ public class Blender : SimulatedDevice
     public override bool StartComponent(string? component)
     {
         Motor = "on";
+        motorSetByCommand = true;
         return true;
     }
 
     public override bool StopComponent(string? component)
     {
         Motor = "off";
+        motorSetByCommand = true;
         return true;
     } 
 
