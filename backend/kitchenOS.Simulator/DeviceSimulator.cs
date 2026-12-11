@@ -11,6 +11,7 @@ namespace kitchenOS.Simulator;
 public class DeviceSimulator : IDeviceSimulator
 {
     private readonly List<SimulatedDevice> _devices = [];
+    private readonly Dictionary<string, IReadOnlyList<DeviceAlarm>> _alarmDefinitions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CancellationTokenSource> _deviceStops = [];
     private readonly Dictionary<string, Task> _deviceTasks = [];
     private readonly Dictionary<string, Task> _alarmTasks = [];
@@ -64,6 +65,7 @@ public class DeviceSimulator : IDeviceSimulator
                 device.setDescription(descriptionElement.GetString() ?? "");
             }
             device.setJson(deviceJson.Clone());
+            ApplyAlarmDefinitions(device);
 
             lock (_deviceLock)
             {
@@ -89,6 +91,7 @@ public class DeviceSimulator : IDeviceSimulator
                 device.setDeviceName(definition.DeviceName);
                 device.setDescription(definition.Description);
                 device.setJson(dummyData.Clone());
+                ApplyAlarmDefinitions(device);
                 await StartDeviceSimulation(device, cancellationToken);
                 lock (_deviceLock)
                 {
@@ -149,6 +152,7 @@ public class DeviceSimulator : IDeviceSimulator
         device.setDeviceName(definition.DeviceName);
         device.setDescription(definition.Description);
         device.setJson(deviceJson.Clone());
+        ApplyAlarmDefinitions(device);
 
         await StartDeviceSimulation(device, cancellationToken);
 
@@ -163,16 +167,63 @@ public class DeviceSimulator : IDeviceSimulator
         Console.WriteLine($"Added and started simulation for device {device.DeviceId}.");
     }
 
-    // Compatibility entry point: delegate alarm loading to each simulated device.
+    // Reads alarm.json once and assigns each device its own alarm definitions.
     public void LoadAlarms(string alarmsString)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(alarmsString);
+
+        using JsonDocument document = JsonDocument.Parse(alarmsString);
+        Dictionary<string, IReadOnlyList<DeviceAlarm>> loaded = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (JsonProperty deviceProperty in document.RootElement.EnumerateObject())
+        {
+            if (deviceProperty.Value.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            List<DeviceAlarm> alarms = [];
+            foreach (JsonElement alarmElement in deviceProperty.Value.EnumerateArray())
+            {
+                if (!alarmElement.TryGetProperty("code", out JsonElement codeElement) ||
+                    !alarmElement.TryGetProperty("severity", out JsonElement severityElement) ||
+                    !alarmElement.TryGetProperty("text", out JsonElement textElement))
+                {
+                    continue;
+                }
+
+                alarms.Add(new DeviceAlarm(
+                    codeElement.GetString() ?? "",
+                    severityElement.GetString() ?? "",
+                    textElement.GetString() ?? ""));
+            }
+
+            loaded[deviceProperty.Name.ToUpperInvariant()] = alarms;
+        }
+
         lock (_deviceLock)
         {
+            _alarmDefinitions.Clear();
+            foreach ((string deviceType, IReadOnlyList<DeviceAlarm> alarms) in loaded)
+            {
+                _alarmDefinitions[deviceType] = alarms;
+            }
+
             foreach (SimulatedDevice device in _devices)
             {
-                device.LoadAlarms(alarmsString);
+                ApplyAlarmDefinitions(device);
             }
         }
+    }
+
+    private void ApplyAlarmDefinitions(SimulatedDevice device)
+    {
+        string deviceType = device.DeviceType.ToFriendlyString();
+        IReadOnlyList<DeviceAlarm> alarms =
+            _alarmDefinitions.TryGetValue(deviceType, out IReadOnlyList<DeviceAlarm>? configured)
+                ? configured
+                : Array.Empty<DeviceAlarm>();
+        device.SetAlarmDefinitions(alarms);
     }
 
     public IReadOnlyList<DeviceAlarm> GetAlarms(string deviceId)
@@ -355,9 +406,8 @@ public class DeviceSimulator : IDeviceSimulator
     {
         try
         {
-            await device.RunAlarmPublicationAsync(
-                (alarm, token) => PublishAlarm(device, alarm, token),
-                cancellationToken);
+            device.SetAlarmMessageBus(Bus);
+            await device.RunAlarmPublicationAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -457,29 +507,6 @@ public class DeviceSimulator : IDeviceSimulator
 
     
 
-    private Task PublishAlarm(
-        SimulatedDevice device,
-        DeviceAlarm selectedAlarm,
-        CancellationToken cancellationToken)
-    {
-        DateTime timestamp = DateTime.UtcNow;
-        var envelope = new EventEnvelope
-        {
-            EventName = "alarm",
-            DeviceId = device.DeviceId,
-            DeviceType = device.DeviceType,
-            Timestamp = timestamp.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-            Message = new AlarmBody
-            {
-                Timestamp = timestamp,
-                Code = selectedAlarm.Code,
-                Severity = selectedAlarm.Severity,
-                Text = selectedAlarm.Text
-            }
-        };
-
-        return Bus.PublishAsync(MessageChannels.AlarmEvents, envelope, cancellationToken);
-    }
 
     private Task PublishTelemetry(SimulatedDevice device, CancellationToken cancellationToken)
     {

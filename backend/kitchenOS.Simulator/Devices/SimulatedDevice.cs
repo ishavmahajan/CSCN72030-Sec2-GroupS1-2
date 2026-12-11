@@ -1,6 +1,9 @@
 using System.Text.Json;
 using kitchenOS.Simulator;
 using kitchenOS_Scada.Contract.Enums;
+using kitchenOS_Scada.Contract.Events;
+using kitchenOS_Scada.Contract.Infrastructure.Bus;
+using kitchenOS_Scada.Contract.Messaging;
 
 namespace kitchenOS.Simulator.Devices;
 
@@ -12,6 +15,7 @@ public abstract class SimulatedDevice : ISimulatedDevice
     private readonly Random _alarmRandom = new();
     private IReadOnlyList<DeviceAlarm> _alarmDefinitions = Array.Empty<DeviceAlarm>();
     private int _alarmRefreshRate = 25000;
+    private IMessageBus? _alarmMessageBus;
 
     public string DeviceName { get; set; }
     public string Description { get; private set; }
@@ -25,60 +29,6 @@ public abstract class SimulatedDevice : ISimulatedDevice
         DeviceType = deviceType;
         DeviceName = "N/A";
         Description = "No description available";
-        LoadAlarmsFromFile();
-    }
-
-    public void LoadAlarms(string alarmsJson)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(alarmsJson);
-
-        using JsonDocument document = JsonDocument.Parse(alarmsJson);
-        string deviceType = DeviceType.ToFriendlyString();
-        if (!document.RootElement.TryGetProperty(deviceType, out JsonElement alarmsElement) ||
-            alarmsElement.ValueKind != JsonValueKind.Array)
-        {
-            _alarmDefinitions = Array.Empty<DeviceAlarm>();
-            return;
-        }
-
-        List<DeviceAlarm> alarms = [];
-        foreach (JsonElement alarmElement in alarmsElement.EnumerateArray())
-        {
-            if (!alarmElement.TryGetProperty("code", out JsonElement codeElement) ||
-                !alarmElement.TryGetProperty("severity", out JsonElement severityElement) ||
-                !alarmElement.TryGetProperty("text", out JsonElement textElement))
-            {
-                continue;
-            }
-
-            alarms.Add(new DeviceAlarm(
-                codeElement.GetString() ?? "",
-                severityElement.GetString() ?? "",
-                textElement.GetString() ?? ""));
-        }
-
-        _alarmDefinitions = alarms;
-    }
-
-    private void LoadAlarmsFromFile()
-    {
-        try
-        {
-            string alarmsPath = Path.Combine(
-                AppContext.BaseDirectory,
-                "SimulatorFiles",
-                "alarm.json");
-            if (File.Exists(alarmsPath))
-            {
-                LoadAlarms(File.ReadAllText(alarmsPath));
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (JsonException)
-        {
-        }
     }
 
     abstract public void refreshFromJson();
@@ -89,18 +39,45 @@ public abstract class SimulatedDevice : ISimulatedDevice
     {
     }
 
-    internal async Task RunAlarmPublicationAsync(
-        Func<DeviceAlarm, CancellationToken, Task> publishAlarm,
-        CancellationToken cancellationToken)
+    internal void SetAlarmMessageBus(IMessageBus messageBus)
     {
-        ArgumentNullException.ThrowIfNull(publishAlarm);
+        _alarmMessageBus = messageBus ?? throw new ArgumentNullException(nameof(messageBus));
+    }
+
+    internal async Task RunAlarmPublicationAsync(CancellationToken cancellationToken)
+    {
+        if (_alarmMessageBus is null)
+        {
+            throw new InvalidOperationException("An alarm message bus must be configured before alarm publication.");
+        }
 
         while (AlarmDefinitions.Count > 0)
         {
             await Task.Delay(GetNextAlarmInterval(), cancellationToken);
             DeviceAlarm alarm = AlarmDefinitions[_alarmRandom.Next(AlarmDefinitions.Count)];
-            await publishAlarm(alarm, cancellationToken);
+            await PublishAlarmAsync(alarm, cancellationToken);
         }
+    }
+
+    private Task PublishAlarmAsync(DeviceAlarm alarm, CancellationToken cancellationToken)
+    {
+        DateTime timestamp = DateTime.UtcNow;
+        var envelope = new EventEnvelope
+        {
+            EventName = "alarm",
+            DeviceId = DeviceId,
+            DeviceType = DeviceType,
+            Timestamp = timestamp.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            Message = new AlarmBody
+            {
+                Timestamp = timestamp,
+                Code = alarm.Code,
+                Severity = alarm.Severity,
+                Text = alarm.Text
+            }
+        };
+
+        return _alarmMessageBus!.PublishAsync(MessageChannels.AlarmEvents, envelope, cancellationToken);
     }
 
     private TimeSpan GetNextAlarmInterval()
