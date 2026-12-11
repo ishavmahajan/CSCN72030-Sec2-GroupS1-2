@@ -14,19 +14,6 @@ public class ExhaustFan : SimulatedDevice
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 31000;
     public override int AlarmRefreshRate {get; } = 100000;
-    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
-    [
-        new("filter", "warning", "Pressure drop across the exhaust filter indicates it needs service"),
-        new("fault", "critical", "Exhaust fan motor overload protection tripped"),
-        new("airflow-low", "warning", "Exhaust airflow is low while the fan is running"),
-        new("filter-missing", "warning", "Exhaust filter is missing"),
-        new("filter-blocked", "critical", "Pressure drop across the exhaust filter reached the critical limit"),
-        new("fan-speed-mismatch", "warning", "Exhaust fan speed differs from the commanded speed"),
-        new("vibration-high", "warning", "Exhaust fan vibration exceeds its operating limit"),
-        new("damper-proof-failed", "critical", "Exhaust damper open switch did not confirm opening before fan enable"),
-        new("airflow-sensor-fault", "warning", "Exhaust airflow sensor stopped reporting"),
-        new("fan-rotation-not-proven", "warning", "Fan shaft rotation was not detected while the motor was running")
-    ];
 
 
     public ExhaustFan() : base( DeviceTypes.ExhaustFan)

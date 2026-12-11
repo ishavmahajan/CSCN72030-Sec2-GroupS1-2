@@ -14,19 +14,6 @@ public class Blender : SimulatedDevice
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 140000;
   public override int AlarmRefreshRate {get; } = 100000;
-  public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
-  [
-      new("fault", "critical", "Blender motor overload protection tripped"),
-      new("lid-unlocked", "warning", "Blender lid unlocked during operation"),
-      new("jar-unseated", "warning", "Blender jar is no longer seated on the base"),
-      new("blade-jammed", "critical", "Blender blade stopped turning while the motor was energized"),
-      new("speed-feedback-lost", "warning", "Blender speed sensor stopped reporting"),
-      new("acceleration-timeout", "warning", "Blender motor failed to reach the selected speed within the startup window"),
-      new("motor-thermal-trip", "critical", "Blender motor thermal protection tripped"),
-      new("liquid-in-base", "critical", "Blender base moisture sensor detected liquid"),
-      new("lid-interlock-fault", "critical", "Blender lid interlock failed its self-check and motor start is inhibited"),
-      new("pulse-control-stuck", "critical", "Blender pulse control remained active after release")
-  ];
 
 
     private readonly List<double> speedChoices = new();

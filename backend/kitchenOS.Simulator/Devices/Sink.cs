@@ -18,19 +18,6 @@ public class Sink : SimulatedDevice
 
     public override int RefreshRate { get; } = 91000;
     public override int AlarmRefreshRate { get; } = 15000;
-    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
-    [
-        new("leak", "critical", "Leak sensor beneath the sink detected water"),
-        new("drain-timeout", "warning", "Sink basin water level did not fall within the expected drain time"),
-        new("basin-high-level", "critical", "Sink basin high-level switch is active"),
-        new("flow-while-closed", "warning", "Flow meter registers sustained flow after the supply valve closes"),
-        new("no-flow", "warning", "Sink has no water flow with the supply valve open"),
-        new("valve-stuck", "warning", "Sink valve did not reach its commanded position"),
-        new("flow-sensor-fault", "warning", "Sink flow sensor stopped reporting"),
-        new("backflow-detected", "critical", "Sink supply flow meter detected sustained reverse flow"),
-        new("supply-pressure-low", "warning", "Sink water supply pressure is low"),
-        new("temperature-sensor-fault", "warning", "Sink water temperature sensor stopped reporting")
-    ];
 
 
     public Sink() : base( DeviceTypes.Sink)

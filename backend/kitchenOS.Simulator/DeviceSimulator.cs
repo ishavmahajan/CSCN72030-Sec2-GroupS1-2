@@ -25,7 +25,51 @@ public class DeviceSimulator : IDeviceSimulator
         var parsedSimulation = JsonDocument.Parse(simulationString);
         JsonElement parsedSimulationRoot = parsedSimulation.RootElement;
         _messageBus = messageBus ?? throw new ArgumentNullException(nameof(messageBus));
-        // _devices.Clear();
+        StopAsync().GetAwaiter().GetResult();
+
+        lock (_deviceLock)
+        {
+            _devices.Clear();
+        }
+
+        using JsonDocument parsedDevices = JsonDocument.Parse(devicesString);
+        int deviceIndex = 0;
+        foreach (JsonElement definition in parsedDevices.RootElement.EnumerateArray())
+        {
+            deviceIndex++;
+            string deviceType = definition.TryGetProperty("deviceType", out JsonElement deviceTypeElement)
+                ? deviceTypeElement.GetString() ?? ""
+                : "";
+            if (string.IsNullOrWhiteSpace(deviceType) ||
+                !parsedSimulationRoot.TryGetProperty(deviceType, out JsonElement deviceJson))
+            {
+                continue;
+            }
+
+            SimulatedDevice device = SimulatedDevice.Create(deviceType, deviceJson.Clone());
+            if (definition.TryGetProperty("deviceId", out JsonElement deviceIdElement))
+            {
+                device.setDeviceId(deviceIdElement.GetString() ?? "");
+            }
+            else
+            {
+                device.setDeviceId($"{deviceType}-{deviceIndex}");
+            }
+            if (definition.TryGetProperty("deviceName", out JsonElement deviceNameElement))
+            {
+                device.setDeviceName(deviceNameElement.GetString() ?? "");
+            }
+            if (definition.TryGetProperty("description", out JsonElement descriptionElement))
+            {
+                device.setDescription(descriptionElement.GetString() ?? "");
+            }
+            device.setJson(deviceJson.Clone());
+
+            lock (_deviceLock)
+            {
+                _devices.Add(device);
+            }
+        }
 
         //listen for device inventory messages  on the message bus
         _messageBus.Subscribe(MessageChannels.DeviceInventory, async (List<DeviceInventoryDefinition> devices, CancellationToken cancellationToken) =>
@@ -119,9 +163,16 @@ public class DeviceSimulator : IDeviceSimulator
         Console.WriteLine($"Added and started simulation for device {device.DeviceId}.");
     }
 
-    // Kept for compatibility; alarm definitions are owned by each simulated device.
+    // Compatibility entry point: delegate alarm loading to each simulated device.
     public void LoadAlarms(string alarmsString)
     {
+        lock (_deviceLock)
+        {
+            foreach (SimulatedDevice device in _devices)
+            {
+                device.LoadAlarms(alarmsString);
+            }
+        }
     }
 
     public IReadOnlyList<DeviceAlarm> GetAlarms(string deviceId)

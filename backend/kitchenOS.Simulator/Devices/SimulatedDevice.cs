@@ -10,12 +10,13 @@ public abstract class SimulatedDevice : ISimulatedDevice
 {
     protected JsonElement _json;
     private readonly Random _alarmRandom = new();
+    private IReadOnlyList<DeviceAlarm> _alarmDefinitions = Array.Empty<DeviceAlarm>();
 
     public string DeviceName { get; set; }
     public string Description { get; private set; }
     public virtual int RefreshRate { get; } = 50000;
     public virtual int AlarmRefreshRate { get; } = 25000;
-    public virtual IReadOnlyList<DeviceAlarm> AlarmDefinitions => Array.Empty<DeviceAlarm>();
+    public virtual IReadOnlyList<DeviceAlarm> AlarmDefinitions => _alarmDefinitions;
 
 
     public SimulatedDevice(DeviceTypes deviceType)
@@ -23,6 +24,60 @@ public abstract class SimulatedDevice : ISimulatedDevice
         DeviceType = deviceType;
         DeviceName = "N/A";
         Description = "No description available";
+        LoadAlarmsFromFile();
+    }
+
+    public void LoadAlarms(string alarmsJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(alarmsJson);
+
+        using JsonDocument document = JsonDocument.Parse(alarmsJson);
+        string deviceType = DeviceType.ToFriendlyString();
+        if (!document.RootElement.TryGetProperty(deviceType, out JsonElement alarmsElement) ||
+            alarmsElement.ValueKind != JsonValueKind.Array)
+        {
+            _alarmDefinitions = Array.Empty<DeviceAlarm>();
+            return;
+        }
+
+        List<DeviceAlarm> alarms = [];
+        foreach (JsonElement alarmElement in alarmsElement.EnumerateArray())
+        {
+            if (!alarmElement.TryGetProperty("code", out JsonElement codeElement) ||
+                !alarmElement.TryGetProperty("severity", out JsonElement severityElement) ||
+                !alarmElement.TryGetProperty("text", out JsonElement textElement))
+            {
+                continue;
+            }
+
+            alarms.Add(new DeviceAlarm(
+                codeElement.GetString() ?? "",
+                severityElement.GetString() ?? "",
+                textElement.GetString() ?? ""));
+        }
+
+        _alarmDefinitions = alarms;
+    }
+
+    private void LoadAlarmsFromFile()
+    {
+        try
+        {
+            string alarmsPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "SimulatorFiles",
+                "alarm.json");
+            if (File.Exists(alarmsPath))
+            {
+                LoadAlarms(File.ReadAllText(alarmsPath));
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (JsonException)
+        {
+        }
     }
 
     abstract public void refreshFromJson();
@@ -66,6 +121,12 @@ public abstract class SimulatedDevice : ISimulatedDevice
     {
         _json = json;
         return this;
+    }
+
+    internal void SetAlarmDefinitions(IEnumerable<DeviceAlarm> alarms)
+    {
+        ArgumentNullException.ThrowIfNull(alarms);
+        _alarmDefinitions = alarms.ToArray();
     }
 
     public virtual List<PointReading> ReadPoints()

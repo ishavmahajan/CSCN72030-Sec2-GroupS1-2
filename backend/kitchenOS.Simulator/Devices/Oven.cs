@@ -15,19 +15,6 @@ public class Oven : SimulatedDevice
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 71000;
     public override int AlarmRefreshRate { get; } = 43000;
-    public override IReadOnlyList<DeviceAlarm> AlarmDefinitions { get; } =
-    [
-        new("door-open", "warning", "Oven door remained open past the alarm delay during a cooking cycle"),
-        new("fault", "critical", "Oven cavity temperature probe is disconnected or shorted"),
-        new("preheat-timeout", "warning", "Oven did not finish preheating within the allotted time"),
-        new("convection-fan-stalled", "warning", "Oven convection fan stopped during a cycle"),
-        new("door-switch-fault", "warning", "Oven door switch did not change state when the latch engaged"),
-        new("heating-element-open", "warning", "Oven heating element drew no current when commanded on"),
-        new("heating-relay-stuck", "critical", "Oven heating relay remained closed after a stop command"),
-        new("timer-fault", "warning", "Oven cycle timer stopped advancing"),
-        new("controller-communication-loss", "warning", "Oven display lost communication with the oven controller"),
-        new("power-interruption", "warning", "Oven restarted after a power interruption and the cooking cycle was aborted")
-    ];
 
 
     public Oven() : base( DeviceTypes.Oven)
