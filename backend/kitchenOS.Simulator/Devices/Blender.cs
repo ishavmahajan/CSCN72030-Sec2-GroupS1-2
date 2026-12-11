@@ -13,7 +13,6 @@ public class Blender : SimulatedDevice
     public double Power { get; set; }
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 140000;
-  public override int AlarmRefreshRate {get; } = 100000;
 
 
     private readonly List<double> speedChoices = new();

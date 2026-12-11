@@ -11,11 +11,12 @@ public abstract class SimulatedDevice : ISimulatedDevice
     protected JsonElement _json;
     private readonly Random _alarmRandom = new();
     private IReadOnlyList<DeviceAlarm> _alarmDefinitions = Array.Empty<DeviceAlarm>();
+    private int _alarmRefreshRate = 25000;
 
     public string DeviceName { get; set; }
     public string Description { get; private set; }
     public virtual int RefreshRate { get; } = 50000;
-    public virtual int AlarmRefreshRate { get; } = 25000;
+    public virtual int AlarmRefreshRate => _alarmRefreshRate;
     public virtual IReadOnlyList<DeviceAlarm> AlarmDefinitions => _alarmDefinitions;
 
 
@@ -120,6 +121,13 @@ public abstract class SimulatedDevice : ISimulatedDevice
     public virtual ISimulatedDevice setJson(JsonElement json)
     {
         _json = json;
+        if (json.TryGetProperty("alarmRefreshRate", out JsonElement alarmRefreshElement) &&
+            alarmRefreshElement.ValueKind == JsonValueKind.Number &&
+            alarmRefreshElement.TryGetInt32(out int alarmRefreshRate) &&
+            alarmRefreshRate > 0)
+        {
+            _alarmRefreshRate = alarmRefreshRate;
+        }
         return this;
     }
 

@@ -32,6 +32,8 @@ public class DeviceSimulatorLoadTests
         Assert.AreEqual("Mixer-1", devices[0].DeviceName);
         Assert.IsInstanceOfType(devices[1], typeof(Sink));
         Assert.AreEqual("Sink-1", devices[1].DeviceName);
+        Assert.AreEqual(5000, devices[0].AlarmRefreshRate);
+        Assert.AreEqual(5000, devices[1].AlarmRefreshRate);
     }
 
     [TestMethod]

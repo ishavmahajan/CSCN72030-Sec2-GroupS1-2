@@ -11,12 +11,14 @@ internal static class DeviceSimulatorTestData
     public const string SimulationJson = """
         {
           "MIXER": {
+            "alarmRefreshRate": 5000,
             "motor": ["off"],
             "speed": [120],
             "power": [750],
             "energy": [15.2]
           },
           "SINK": {
+            "alarmRefreshRate": 5000,
             "temperature": [42],
             "flow": [6.5],
             "consumption": [1280],
