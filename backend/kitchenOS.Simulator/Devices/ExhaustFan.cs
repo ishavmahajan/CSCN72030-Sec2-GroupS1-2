@@ -14,6 +14,7 @@ public class ExhaustFan : SimulatedDevice
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 31000;
 
+
     public ExhaustFan() : base( DeviceTypes.ExhaustFan)
     {
     }

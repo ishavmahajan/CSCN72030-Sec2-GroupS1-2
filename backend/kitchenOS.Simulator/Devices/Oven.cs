@@ -15,6 +15,7 @@ public class Oven : SimulatedDevice
     public double Energy { get; set; }
     public override int RefreshRate { get; } = 71000;
 
+
     public Oven() : base( DeviceTypes.Oven)
     {
     }

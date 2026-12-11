@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity, AlertTriangle, Bell, ClipboardList, ChevronRight, Fan, Gauge, Layers3, LayoutGrid, LoaderCircle, Menu, Plus, Snowflake, Square, Trash2, Utensils, Volume2, VolumeX, Waves, Wifi, WifiOff, X, Zap, type LucideIcon } from 'lucide-react'
 import { DeviceCommandControls, type DevicePoint } from '../components/device-command-controls'
 import { CommandToasts } from '../components/command-toasts'
@@ -290,13 +290,58 @@ function DeviceCard({ device, selected, running, connected, hasCriticalAlarm, on
   </button>
 }
 
-function DetailPanel({ device, connected, canRemove, removing, onRemove, children }: { device: Device; connected: boolean; canRemove: boolean; removing: boolean; onRemove: () => void; children: React.ReactNode }) {
+function LiveAlarmPanel({ alarms, deviceNames, connected, detailPanelRef }: {
+  alarms: AlarmEvent[]
+  deviceNames: Map<string, string>
+  connected: boolean
+  detailPanelRef: React.RefObject<HTMLElement | null>
+}) {
+  const [panelHeight, setPanelHeight] = useState<number>()
+  const liveAlarms = getAlarmTableRows(alarms).filter((alarm) => !alarm.acknowledgedAtUtc)
+  const recentAlarms = liveAlarms.slice(0, 25)
+
+  useLayoutEffect(() => {
+    const detailPanel = detailPanelRef.current
+    if (!detailPanel) return
+
+    const updateHeight = () => setPanelHeight(detailPanel.getBoundingClientRect().height)
+    updateHeight()
+
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(detailPanel)
+    return () => observer.disconnect()
+  }, [detailPanelRef])
+
+  return <aside className="live-alarm-panel" style={{ height: panelHeight }} aria-labelledby="live-alarm-title">
+    <div className="live-alarm-header">
+      <h2 id="live-alarm-title"><Bell size={18} /> Live alarms</h2>
+      <span>{liveAlarms.length}</span>
+    </div>
+    {recentAlarms.length > 0 ? <div className="live-alarm-list" role="region" aria-label="Recent published alarms" tabIndex={0}>
+      {recentAlarms.map((alarm) => {
+        const severity = alarm.severity.trim().toLowerCase()
+        return <article className="live-alarm-item alarm-row" data-severity={severity} key={alarm.alarmId}>
+          <div className="live-alarm-item-header">
+            <span className="alarm-severity">{alarm.severity}</span>
+            <time dateTime={alarm.timestamp}>{new Date(alarm.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+          </div>
+          <strong>{deviceNames.get(alarm.deviceId) ?? alarm.deviceId}</strong>
+          <p>{alarm.text}</p>
+          <span className="alarm-code">{alarm.code}</span>
+        </article>
+      })}
+    </div> : <p className="live-alarm-empty">{connected ? 'No unacknowledged alarms.' : 'Waiting for live alarm events…'}</p>}
+    <a className="live-alarm-history-link" href="#alarms">View alarm history <ChevronRight size={15} /></a>
+  </aside>
+}
+
+function DetailPanel({ device, connected, canRemove, removing, onRemove, panelRef, children }: { device: Device; connected: boolean; canRemove: boolean; removing: boolean; onRemove: () => void; panelRef: React.RefObject<HTMLElement | null>; children: React.ReactNode }) {
   const Icon = device.icon
   const unit = device.unit === 'C' ? '°C' : device.unit
   const running = isRunning(device)
   const motor = device.deviceType === 'MIXER' ? displayValue(findPoint(device.points, 'motor')?.value).trim() : ''
 
-  return <section id="equipment-detail" className="detail-panel" aria-labelledby="equipment-detail-title">
+  return <section ref={panelRef} id="equipment-detail" className="detail-panel" aria-labelledby="equipment-detail-title">
     <div className="detail-header">
       <div className="detail-title"><Icon size={27} /><div><h2 id="equipment-detail-title" tabIndex={-1}>{device.name}</h2><p>{device.description}</p></div></div>
       <div className="detail-statuses">
@@ -341,6 +386,7 @@ export default function Page() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const menuCloseButton = useRef<HTMLButtonElement>(null)
+  const detailPanelRef = useRef<HTMLElement | null>(null)
   const [inventoryStatus, setInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [inventoryAttempt, setInventoryAttempt] = useState(0)
   const [alarms, setAlarms] = useState<AlarmEvent[]>([])
@@ -456,11 +502,6 @@ export default function Page() {
 
             const level = severity.trim().toLowerCase()
             playAlarmSound(level)
-            showToast({
-              deviceName: `${severity.trim()} alarm · ${message.deviceId}`,
-              kind: level === 'critical' || level === 'warning' ? level : 'alarm',
-              text: `${text} (${code})`,
-            })
             setAlarms((current) => mergeAlarms(current, [{
               alarmId,
               deviceId: message.deviceId,
@@ -589,7 +630,8 @@ export default function Page() {
 
           const acknowledgement = await response.json() as AlarmAcknowledgement
           succeeded.add(alarm.alarmId)
-          setAlarms((current) => current.map((item) => item.alarmId === acknowledgement.alarmId
+          const acknowledgedGroup = alarmGroupKey(alarm)
+          setAlarms((current) => current.map((item) => alarmGroupKey(item) === acknowledgedGroup
             ? {
               ...item,
               acknowledgedByOperatorId: acknowledgement.operatorId,
@@ -674,7 +716,7 @@ export default function Page() {
 
   function selectDevice(id: string) {
     setSelectedId(id)
-    if (window.matchMedia('(max-width: 1100px)').matches) {
+    if (window.matchMedia('(max-width: 1240px)').matches) {
       document.getElementById('equipment-detail-title')?.focus({ preventScroll: true })
       document.getElementById('equipment-detail')?.scrollIntoView({ block: 'start' })
     }
@@ -821,13 +863,16 @@ export default function Page() {
               connected={connected} hasCriticalAlarm={criticalDeviceIds.has(device.id)} onSelect={() => selectDevice(device.id)}
             />)}</div>}
           </section>
-          {selected && <DetailPanel device={selected} connected={connected} canRemove={canCreate}
-            removing={removingDeviceId === selected.id} onRemove={() => void handleRemove(selected)}>
-            {!canOperate ? <p className="command-feedback">Viewer access · Monitoring only</p> : capabilityStatus === 'ready'
-              ? <DeviceCommandControls key={selected.id} profile={profile} points={selected.points} deviceName={selected.name} running={isRunning(selected)}
-                  disabled={!connected || pendingDevices.has(selected.id)} onSubmit={(request) => void submit(selected.id, selected.name, request)} />
-              : <p className="command-feedback" role="status">{capabilityStatus === 'loading' ? 'Loading equipment controls…' : 'Equipment controls could not be loaded.'}</p>}
-          </DetailPanel>}
+          {selected && <>
+            <DetailPanel device={selected} connected={connected} canRemove={canCreate} panelRef={detailPanelRef}
+              removing={removingDeviceId === selected.id} onRemove={() => void handleRemove(selected)}>
+              {!canOperate ? <p className="command-feedback">Viewer access · Monitoring only</p> : capabilityStatus === 'ready'
+                ? <DeviceCommandControls key={selected.id} profile={profile} points={selected.points} deviceName={selected.name} running={isRunning(selected)}
+                    disabled={!connected || pendingDevices.has(selected.id)} onSubmit={(request) => void submit(selected.id, selected.name, request)} />
+                : <p className="command-feedback" role="status">{capabilityStatus === 'loading' ? 'Loading equipment controls…' : 'Equipment controls could not be loaded.'}</p>}
+            </DetailPanel>
+            <LiveAlarmPanel alarms={alarms} deviceNames={alarmDevices} connected={connected} detailPanelRef={detailPanelRef} />
+          </>}
         </div>
         <section id="alarms" tabIndex={-1} className="info-panel">
           <div className="panel-title">
