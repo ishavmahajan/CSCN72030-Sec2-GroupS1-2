@@ -136,3 +136,6 @@ packages/
 *.swp
 *.swo
 *~
+
+
+docs/
