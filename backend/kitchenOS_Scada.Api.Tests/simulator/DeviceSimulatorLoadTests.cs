@@ -83,4 +83,77 @@ public class DeviceSimulatorLoadTests
         Assert.AreEqual("leak", sinkAlarms.Single().Code);
         Assert.ThrowsExactly<KeyNotFoundException>(() => simulator.GetAlarms("MISSING"));
     }
+
+    [TestMethod]
+    public void Load_WithAlarms_PassesDefinitionsToEachLoadedDevice()
+    {
+        var simulator = new DeviceSimulator();
+
+        simulator.Load(
+            """
+            [
+              { "deviceId": "MIX-001", "deviceName": "Mixer-1", "deviceType": "MIXER" },
+              { "deviceId": "SNK-001", "deviceName": "Sink-1", "deviceType": "SINK" }
+            ]
+            """,
+            DeviceSimulatorTestData.SimulationJson,
+            new RecordingMessageBus());
+        simulator.LoadAlarms(DeviceSimulatorTestData.AlarmJson);
+
+        Assert.AreEqual("fault", simulator.GetAlarms("MIX-001").Single().Code);
+        Assert.AreEqual("leak", simulator.GetAlarms("SNK-001").Single().Code);
+
+        foreach (var device in simulator.GetDevices())
+        {
+            Assert.IsNotNull(device.AlarmDefinitions);
+            Assert.IsTrue(device.AlarmDefinitions.Count == 1);
+        }
+    }
+
+    [TestMethod]
+    public void LoadAlarms_BeforeDevices_AppliesMatchingDefinitionsToNewDevices()
+    {
+        var simulator = new DeviceSimulator();
+
+        simulator.LoadAlarms(DeviceSimulatorTestData.AlarmJson);
+        simulator.Load(
+            """
+            [
+              { "deviceId": "MIX-001", "deviceType": "MIXER" },
+              { "deviceId": "BLD-001", "deviceType": "BLENDER" }
+            ]
+            """,
+            DeviceSimulatorTestData.SimulationJson,
+            new RecordingMessageBus());
+
+        Assert.AreEqual("fault", simulator.GetAlarms("MIX-001").Single().Code);
+        Assert.AreEqual(0, simulator.GetAlarms("BLD-001").Count);
+    }
+
+    [TestMethod]
+    public void LoadAlarms_Reload_ReplacesDefinitionsOnExistingDevices()
+    {
+        var simulator = new DeviceSimulator();
+
+        simulator.Load(
+            """[{ "deviceId": "MIX-001", "deviceType": "MIXER" }]""",
+            DeviceSimulatorTestData.SimulationJson,
+            new RecordingMessageBus());
+        simulator.LoadAlarms(DeviceSimulatorTestData.AlarmJson);
+        Assert.AreEqual("fault", simulator.GetAlarms("MIX-001").Single().Code);
+
+        simulator.LoadAlarms(
+            """
+            {
+              "MIXER": [
+                { "code": "vibration-high", "severity": "warning", "text": "Mixer vibration exceeded the limit" }
+              ]
+            }
+            """);
+
+        DeviceAlarm alarm = simulator.GetAlarms("MIX-001").Single();
+        Assert.AreEqual("vibration-high", alarm.Code);
+        Assert.AreEqual("warning", alarm.Severity);
+        Assert.AreEqual("Mixer vibration exceeded the limit", alarm.Text);
+    }
 }

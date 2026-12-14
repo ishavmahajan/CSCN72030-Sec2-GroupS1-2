@@ -10,10 +10,10 @@ public interface IDeviceSimulator
     IReadOnlyList<DeviceAlarm> GetAlarms(string deviceId);
     // void UpdateProperties();
     // Task PublishEvents(CancellationToken cancellationToken = default);
-     Task Start(CancellationToken cancellationToken = default);
-     Task StartDeviceSimulation(SimulatedDevice device, CancellationToken cancellationToken);
-     Task StopDeviceSimulationAsync(string deviceId);
-     Task StopAsync();
+    Task Start(CancellationToken cancellationToken = default);
+    Task StartDeviceSimulation(SimulatedDevice device, CancellationToken cancellationToken);
+    Task StopDeviceSimulationAsync(string deviceId);
+    Task StopAsync();
 
     void Stop();
 }
