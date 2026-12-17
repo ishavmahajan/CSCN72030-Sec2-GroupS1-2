@@ -74,8 +74,9 @@ public class Stove : SimulatedDevice
             points.Add(new PointReading("temperature", burner.Temperature, "C", burner.Component));
             points.Add(new PointReading("setpoint", burner.Setpoint, "C", burner.Component));
             points.Add(new PointReading("heating", burner.Heating, null, burner.Component));
-            points.Add(new PointReading("power", burner.Power, "W", burner.Component));
-            points.Add(new PointReading("energy", burner.Energy, "kWh", burner.Component));
+            bool isOff = string.Equals(burner.Heating, "off", StringComparison.OrdinalIgnoreCase);
+            points.Add(new PointReading("power", isOff ? 0 : burner.Power, "W", burner.Component));
+            points.Add(new PointReading("energy", isOff ? 0 : burner.Energy, "kWh", burner.Component));
         }
 
         return points;

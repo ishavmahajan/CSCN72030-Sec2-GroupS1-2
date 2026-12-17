@@ -8,6 +8,7 @@ public static class SecurityApplicationBuilderExtensions
 {
     public static IApplicationBuilder UseKitchenOsSecurity(this IApplicationBuilder app)
     {
+        bool isDevelopment = app.ApplicationServices.GetRequiredService<IHostEnvironment>().IsDevelopment();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
@@ -31,9 +32,9 @@ public static class SecurityApplicationBuilderExtensions
             }
             if (context.WebSockets.IsWebSocketRequest && context.Request.Headers.TryGetValue("Origin", out var origin))
             {
-                string frontend = context.RequestServices.GetRequiredService<IOptions<KitchenOsSecurityOptions>>().Value.FrontendOrigin;
+                KitchenOsSecurityOptions security = context.RequestServices.GetRequiredService<IOptions<KitchenOsSecurityOptions>>().Value;
                 string ownOrigin = $"{context.Request.Scheme}://{context.Request.Host}";
-                if (origin.Count != 1 || (!string.Equals(origin[0], frontend, StringComparison.OrdinalIgnoreCase)
+                if (origin.Count != 1 || (!security.AllowsFrontendOrigin(origin[0], isDevelopment)
                     && !string.Equals(origin[0], ownOrigin, StringComparison.OrdinalIgnoreCase)))
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;

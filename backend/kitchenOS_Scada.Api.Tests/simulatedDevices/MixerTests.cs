@@ -39,6 +39,26 @@ public class MixerTests
     }
 
     [TestMethod]
+    public void Stop_KeepsOperatingReadingsAtZeroAcrossRefresh()
+    {
+        var mixer = Mixer.FromJson(JsonSamples.Parse("""
+            { "motor": ["on"], "speed": [120], "power": [750], "energy": [15.2] }
+            """));
+
+        Assert.IsTrue(mixer.StopComponent(null));
+        mixer.refreshFromJson();
+        var readings = mixer.ReadPoints().ToDictionary(point => point.Name, point => point.Value);
+
+        Assert.AreEqual("off", readings["motor"]);
+        Assert.AreEqual(0d, readings["speed"]);
+        Assert.AreEqual(0d, readings["power"]);
+        Assert.AreEqual(0d, readings["energy"]);
+
+        Assert.IsTrue(mixer.StartComponent(null));
+        Assert.AreEqual(120d, mixer.ReadPoints().Single(point => point.Name == "speed").Value);
+    }
+
+    [TestMethod]
     public void TrySetMode_UpdatesTheMode()
     {
         var mixer = new Mixer();
