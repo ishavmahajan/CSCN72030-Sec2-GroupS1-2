@@ -9,7 +9,6 @@ public interface ISimulatedDevice
     DeviceTypes DeviceType { get; }
     string Description { get; }
 
-
     void UpdateProperties(Random random);
     ISimulatedDevice setJson(JsonElement json);
     ISimulatedDevice setDeviceId(string deviceId);
@@ -19,8 +18,7 @@ public interface ISimulatedDevice
     bool StopComponent(string? component);
     bool TrySetMode(string mode, string? component, out string? reason);
     abstract public void refreshFromJson();
-
-
+    
 }
 
 // Snapshot of one device point suitable for API and telemetry projection.

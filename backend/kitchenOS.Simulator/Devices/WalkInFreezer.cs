@@ -16,7 +16,6 @@ public class WalkInFreezer : SimulatedDevice
 
     public override int RefreshRate { get; } = 101000;
 
-
     private readonly List<string> doorChoices = new();
     private bool doorSetByCommand;
 

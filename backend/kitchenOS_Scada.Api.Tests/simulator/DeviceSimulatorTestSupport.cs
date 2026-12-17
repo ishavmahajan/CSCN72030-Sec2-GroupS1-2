@@ -11,12 +11,14 @@ internal static class DeviceSimulatorTestData
     public const string SimulationJson = """
         {
           "MIXER": {
+            "alarmRefreshRate": 5000,
             "motor": ["off"],
             "speed": [120],
             "power": [750],
             "energy": [15.2]
           },
           "SINK": {
+            "alarmRefreshRate": 5000,
             "temperature": [42],
             "flow": [6.5],
             "consumption": [1280],
@@ -97,6 +99,17 @@ internal sealed class RecordingMessageBus : IMessageBus
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
         while (!_messages.Any(message => message.Message is EventEnvelope envelope &&
             envelope.EventName == "telemetry" && envelope.DeviceId == deviceId))
+        {
+            await _published.WaitAsync(timeout.Token);
+        }
+    }
+
+    public async Task WaitForAlarmAsync(string deviceId)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        while (!_messages.Any(message => message.Channel == MessageChannels.AlarmEvents &&
+            message.Message is EventEnvelope envelope &&
+            envelope.EventName == "alarm" && envelope.DeviceId == deviceId))
         {
             await _published.WaitAsync(timeout.Token);
         }

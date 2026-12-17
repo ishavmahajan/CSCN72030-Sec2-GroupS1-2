@@ -14,6 +14,7 @@ public class Mixer : SimulatedDevice
 
     public override int RefreshRate { get; } = 46000;
 
+
     private readonly List<double> speedChoices = new();
     private bool speedSetByCommand;
 

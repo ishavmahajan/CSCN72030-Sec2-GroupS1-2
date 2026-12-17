@@ -1,6 +1,7 @@
 
 {
   "WALK_IN_FREEZER": {
+    "alarmRefreshRate": 5000,
     "temperature": [-25, -22, -20, -18, -15],
     "setpoint": [-25, -22, -20, -18, -15],
     "mode": ["NORMAL", "ENERGY_SAVER", "FAST_FREEZE", "DEFROST"],
@@ -10,6 +11,7 @@
     "energy": [100, 200, 300, 400, 500]
   },
   "STOVE": {
+    "alarmRefreshRate": 5000,
     "burners": {
       "burner1": {
         "temperature": [0, 100, 150, 190, 250],
@@ -42,6 +44,7 @@
     }
   },
   "OVEN": {
+    "alarmRefreshRate": 5000,
     "temperature": [50, 100, 150, 180, 220],
     "setpoint": [50, 100, 150, 180, 220],
     "timer": [0, 300, 600, 1200, 1800],
@@ -51,6 +54,7 @@
     "energy": [0, 20, 40, 60, 100]
   },
   "MIXER": {
+    "alarmRefreshRate": 5000,
     "motor": ["on", "off"],
     "speed": [0, 60, 120, 180, 240],
     "power": [0, 250, 500, 750, 1000],
@@ -58,6 +62,7 @@
     "mode": ["STIR", "BEAT", "WHIP", "KNEAD"]
   },
   "EXHAUST_FAN": {
+    "alarmRefreshRate": 5000,
     "fanSpeed": [0, 20, 40, 60, 100],
     "airflow": [0, 400, 800, 1200, 1600],
     "filter": ["ok", "dirty", "blocked", "missing", "replace"],
@@ -66,6 +71,7 @@
     "energy": [0, 20, 40, 60, 100]
   },
   "BLENDER": {
+    "alarmRefreshRate": 5000,
     "motor": ["on", "off"],
     "mode": ["LOW", "MEDIUM", "HIGH", "PULSE"],
     "speed": [0, 4000, 8000, 12000, 16000],
@@ -73,6 +79,7 @@
     "energy": [0, 2, 4, 6, 10]
   },
   "DISHWASHER": {
+    "alarmRefreshRate": 5000,
     "temperature": [20, 40, 60, 70, 80],
     "setpoint": [50, 60, 70],
     "cycle": ["idle", "washing", "rinsing", "drying", "completed"],
@@ -83,6 +90,7 @@
     "energy": [0, 10, 20, 30, 40]
   },
   "SINK": {
+    "alarmRefreshRate": 5000,
     "temperature": [10, 20, 30, 40, 50],
     "setpoint": [20, 30, 40, 50],
     "mode": ["MANUAL", "AUTO_FILL", "WASH", "RINSE", "SANITIZE", "DRAIN"],
