@@ -1,0 +1,93 @@
+name: Final test verification
+on:
+  push:
+    branches: [verification/final-test-results]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Unit and integration tests with coverage
+        id: backend_tests
+        run: |
+          dotnet test backend/kitchenOS_Scada.slnx --filter 'TestCategory!=System' --collect:"XPlat Code Coverage" --logger 'trx;LogFileName=backend.trx' --results-directory "$PWD/TestResults/backend"
+      - name: Start disposable database and Redis
+        if: always()
+        run: |
+          password="$(openssl rand -hex 16)"
+          admin_password="$(openssl rand -hex 16)Aa1!"
+          echo "::add-mask::$password"
+          echo "::add-mask::$admin_password"
+          {
+            echo "POSTGRES_DB=kitchenos_test"
+            echo "POSTGRES_USER=kitchenos_test"
+            echo "POSTGRES_PASSWORD=$password"
+            echo "IDENTITY_ADMIN_EMAIL=admin@kitchenos.test"
+            echo "IDENTITY_ADMIN_PASSWORD=$admin_password"
+            echo "KITCHENOS_SYSTEM_ADMIN_EMAIL=admin@kitchenos.test"
+            echo "KITCHENOS_SYSTEM_ADMIN_PASSWORD=$admin_password"
+            echo "KITCHENOS_SYSTEM_URL=http://localhost:8080"
+            echo "ConnectionStrings__Postgres=Host=localhost;Port=5432;Database=kitchenos_test;Username=kitchenos_test;Password=$password"
+            echo "ConnectionStrings__Redis=localhost:6379"
+            echo "Identity__BootstrapAdministrator__Email=admin@kitchenos.test"
+            echo "Identity__BootstrapAdministrator__Password=$admin_password"
+            echo "ASPNETCORE_ENVIRONMENT=Development"
+            echo "ASPNETCORE_URLS=http://localhost:8080"
+          } >> "$GITHUB_ENV"
+          POSTGRES_DB=kitchenos_test POSTGRES_USER=kitchenos_test POSTGRES_PASSWORD="$password" docker compose up -d --wait redis postgres
+      - name: Run backend system tests
+        if: always()
+        run: |
+          mkdir -p TestResults/system
+          dotnet build backend/kitchenOS_Scada.slnx
+          dotnet run --project backend/kitchenOS.Simulator/kitchenOS.Simulator.csproj --no-build --no-launch-profile > TestResults/system/simulator.log 2>&1 &
+          simulator_pid=$!
+          dotnet run --project backend/kitchenOS_Scada.Api/kitchenOS_Scada.Api.csproj --no-build --no-launch-profile > TestResults/system/api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$simulator_pid" "$api_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://localhost:8080/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail http://localhost:8080/health
+          dotnet test backend/kitchenOS_Scada.slnx --no-build --filter 'TestCategory=System' --logger 'trx;LogFileName=system.trx' --results-directory "$PWD/TestResults/system"
+      - name: Print test totals and coverage
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in sorted(glob.glob('TestResults/**/*.trx', recursive=True)):
+              root = ET.parse(path).getroot()
+              counters = root.find('.//{*}Counters')
+              print(path, dict(counters.attrib) if counters is not None else 'No counters')
+              for result in root.findall('.//{*}UnitTestResult'):
+                  if result.get('outcome') not in ('Passed', 'NotExecuted'):
+                      print(result.get('testName'), result.get('outcome'))
+          for path in sorted(glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True)):
+              root = ET.parse(path).getroot()
+              print(path, 'line coverage', root.get('line-rate'), 'branch coverage', root.get('branch-rate'))
+              for package in root.findall('./packages/package'):
+                  print(package.get('name'), 'line coverage', package.get('line-rate'), 'branch coverage', package.get('branch-rate'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-test-evidence
+          path: |
+            TestResults/**/*.trx
+            TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
+      - name: Stop disposable services
+        if: always()
+        run: docker compose down -v
